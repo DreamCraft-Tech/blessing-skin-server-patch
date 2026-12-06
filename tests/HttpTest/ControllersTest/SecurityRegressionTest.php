@@ -12,6 +12,15 @@ use Illuminate\Support\Facades\Mail;
 
 class SecurityRegressionTest extends TestCase
 {
+    public function testTwigMacroAliasInAnotherScopeDoesNotDisableEscaping(): void
+    {
+        $source = '{% block header %}{% import _self as item %}{{ item.hello() }}{% endblock %}{% macro hello() %}Welcome{% endmacro %}{% block content %}{% for item in items %}{{ item.body }}{% endfor %}{% endblock %}';
+        $twig = new \Twig\Environment(new \Twig\Loader\ArrayLoader(['test' => $source]), ['autoescape' => 'html']);
+        $html = $twig->render('test', ['items' => [['body' => '<img src=x onerror=alert(1)>']]]);
+        $this->assertStringContainsString('&lt;img', $html);
+        $this->assertStringNotContainsString('<img', $html);
+    }
+
     public function testEmailRuleRejectsHeaderAndNewlineInjection(): void
     {
         foreach (["victim@example.test\r\nBcc: other@example.test", "victim@example.test\n", "victim@example.test\0"] as $email) {

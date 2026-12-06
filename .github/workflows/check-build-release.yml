@@ -39,7 +39,7 @@ jobs:
       - name: Dependency security audit
         run: |
           composer audit --locked --abandoned=report
-          yarn audit
+          python3 tools/audit-frontend.py
       - name: Syntax and release integrity tests
         run: |
           python3 tools/check-source.py

@@ -1,6 +1,12 @@
 <?php
 
 return ['releases' => [
+    ['version' => '6.1.0.3', 'date' => '2026-12-07', 'notes' => [
+        '更新 cross-spawn 与 Terser 构建依赖，完成锁文件安全核对与构建回归验证。',
+        '更新 Laravel 12.75.0、Symfony 与 Twig 3.31.1，修复新增的请求处理、URL 生成、邮件 TLS 和模板转义相关依赖公告。',
+        '提高 Laravel 与 Twig 的依赖版本下限，保留 PHP 8.5 和 Laravel 12 运行框架。',
+        '构建流水线增加 lodash、ws、Rollup 三项巡检公告的锁文件检查，阻止受影响版本回退。',
+    ]],
     ['version' => '6.1.0.2', 'date' => '2026-11-20', 'notes' => [
         '检查更新页面仅显示当前版本的一张更新日志折叠卡片，历史日志保留在源码文档中。',
         'GitHub Release 正文自动读取对应版本的更新内容，与站点版本日志同步维护。',
