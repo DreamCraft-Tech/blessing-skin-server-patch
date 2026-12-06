@@ -1,0 +1,8 @@
+{
+  "spec": 2,
+  "php": "8.5.0",
+  "latest": "6.1.0.3",
+  "url": "https://skin.blessing.dreamcraft.eu.org/releases/v6.1.0.3/blessing-skin-server_6.1.0.3_php85.zip",
+  "sha256": "bc5a6db925b7f24b1d09b1211685b75133626135572813a087ea06f0fa3ea39b",
+  "package": "full"
+}
