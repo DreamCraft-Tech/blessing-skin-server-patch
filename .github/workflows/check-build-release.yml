@@ -43,6 +43,7 @@ jobs:
       - name: Syntax and release integrity tests
         run: |
           python3 tools/check-source.py
+          python3 tools/check-cve-build-dependencies.py --lockfile yarn.lock
           python3 -m unittest discover -s tools/tests -v
       - name: Backend tests
         env:
