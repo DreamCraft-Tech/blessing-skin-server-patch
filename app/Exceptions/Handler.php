@@ -2,12 +2,17 @@
 
 namespace App\Exceptions;
 
+use App\Http\Controllers\MarketController;
+use App\Services\Unzip;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
-use Illuminate\Support\Arr;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Str;
 use Laravel\Passport\Exceptions\MissingScopeException;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
+use WeakMap;
 
 class Handler extends ExceptionHandler
 {
@@ -38,28 +43,60 @@ class Handler extends ExceptionHandler
         return parent::render($request, $exception);
     }
 
+    private WeakMap $references;
+
+    protected function buildExceptionContext(Throwable $e)
+    {
+        $this->references ??= new WeakMap();
+        $id = $this->references[$e] ??= bin2hex(random_bytes(8));
+
+        return ['error_id' => $id] + parent::buildExceptionContext($e);
+    }
+
     protected function convertExceptionToArray(Throwable $e)
     {
+        $status = $this->isHttpException($e) ? $e->getStatusCode() : 500;
+        $type = match (true) {
+            $status < 500 => 'http',
+            $e instanceof ConnectionException => 'upstream',
+            $e instanceof \JsonException => 'format',
+            $e instanceof \TypeError => 'type',
+            default => 'server',
+        };
+
+        // Only publish fixed operation labels. Never serialize the raw frames.
+        $trace = [];
+        foreach ($e->getTrace() as $frame) {
+            $class = $frame['class'] ?? '';
+            $operation = match (true) {
+                $class === Unzip::class => 'extract',
+                $class === PendingRequest::class => 'outbound',
+                $class === MarketController::class => match ($frame['function']) {
+                    'fetch', 'marketData' => 'registry',
+                    'download' => 'package',
+                    default => null,
+                },
+                str_starts_with($class, 'App\\Http\\Controllers\\') => 'controller',
+                str_starts_with($class, 'App\\Services\\') => 'service',
+                default => null,
+            };
+            if ($operation !== null) {
+                $trace[$operation] = $operation;
+            }
+            if (count($trace) === 4) {
+                break;
+            }
+        }
+        if (isset($trace['extract'])) {
+            $type = 'archive';
+        }
+
         return [
-            'message' => $e->getMessage(),
+            'message' => Response::$statusTexts[$status] ?? 'Request failed',
             'exception' => true,
-            'trace' => collect($e->getTrace())
-                ->map(fn ($trace) => Arr::only($trace, ['file', 'line']))
-                ->filter(fn ($trace) => Arr::has($trace, 'file'))
-                ->map(function ($trace) {
-                    $trace['file'] = str_replace(base_path().DIRECTORY_SEPARATOR, '', $trace['file']);
-
-                    return $trace;
-                })
-                ->filter(function ($trace) {
-                    // @codeCoverageIgnoreStart
-                    $isFromPlugins = !app()->runningUnitTests()
-                        && Str::contains($trace['file'], resolve('plugins')->getPluginsDirs()->all());
-
-                    // @codeCoverageIgnoreEnd
-                    return Str::startsWith($trace['file'], 'app') || $isFromPlugins;
-                })
-                ->values(),
+            'error_type' => $type,
+            'error_id' => $this->references[$e] ?? null,
+            'trace' => array_reverse(array_values($trace)),
         ];
     }
 }

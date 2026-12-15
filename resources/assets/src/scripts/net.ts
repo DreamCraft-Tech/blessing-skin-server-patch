@@ -1,8 +1,9 @@
 import { emit } from './event'
 import { showModal } from './notify'
-import { t } from './i18n'
+import { diagnostic, marketAction } from './diagnostics'
 
 export interface ResponseBody<T = null> {
+  handled?: boolean
   code: number
   message: string
   data: T extends null ? never : T
@@ -36,62 +37,44 @@ function retrieveToken() {
 export async function walkFetch(request: Request): Promise<any> {
   request.headers.set('X-CSRF-TOKEN', retrieveToken())
 
+  let response: Response | undefined
+  let body: any
   try {
-    const response = await fetch(request)
-    const cloned = response.clone()
-    const body =
-      response.headers.get('Content-Type') === 'application/json'
-        ? await response.json()
-        : await response.text()
+    response = await fetch(request)
+    const contentType = response.headers.get('Content-Type') || ''
+    const json = /^application\/(?:[\w.-]+\+)?json(?:\s*;|$)/i.test(contentType)
+    const cloned = response.ok ? null : response.clone()
+    body = json ? await response.json() : await response.text()
     if (response.ok) {
+      const action = marketAction(request)
+      if (
+        (action === 'registry' && !Array.isArray(body)) ||
+        (action === 'install' &&
+          (!Number.isInteger(body?.code) || typeof body?.message !== 'string'))
+      ) {
+        throw new SyntaxError('Invalid plugin market response')
+      }
       return body
     }
-    let message: string = body.message
-
-    if (response.status === 422) {
-      // Process validation errors from Laravel.
-      const {
-        errors,
-      }: {
-        message: string
-        errors: { [field: string]: string[] }
-      } = body
-      return {
-        code: 1,
-        message: Object.keys(errors).map((field) => errors[field]![0])[0],
-      }
-    } else if (response.status === 419) {
-      return showModal({
-        mode: 'alert',
-        text: t('general.csrf'),
-      })
-    } else if (response.status === 403 || response.status === 400) {
-      return showModal({
-        mode: 'alert',
-        text: message,
-        type: 'warning',
-      })
+    if (response.status === 422 && body?.errors) {
+      const message = body.errors[Object.keys(body.errors)[0]!]?.[0]
+      if (typeof message === 'string') return { code: 1, message }
     }
-
-    if (body.exception && Array.isArray(body.trace)) {
-      const trace = (body.trace as Array<{ file: string; line: number }>)
-        .map((t, i) => `[${i + 1}] ${t.file}#L${t.line}`)
-        .join('<br>')
-      message = `${message}<br><details>${trace}</details>`
-    }
-
-    throw new HTTPError(message || body, cloned)
-  } catch (error: any) {
+    throw new HTTPError('HTTP ' + response.status, cloned!)
+  } catch (error) {
     emit('fetchError', error)
-    await showModal({
-      mode: 'alert',
-      title: t('general.fatalError'),
-      dangerousHTML: error.message,
-      type: 'danger',
-      okButtonType: 'outline-light',
-    })
-
-    return { code: -1, message: t('general.fatalError') }
+    const report = diagnostic(request, response, body, error)
+    try {
+      await showModal({
+        mode: 'alert',
+        ...report,
+        type: 'danger',
+        okButtonType: 'outline-light',
+      })
+    } catch {
+      // Closing the alert with × also acknowledges the failure.
+    }
+    return { code: -1, handled: true, message: report.title }
   }
 }
 

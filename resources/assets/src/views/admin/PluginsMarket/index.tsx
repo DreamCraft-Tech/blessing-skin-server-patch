@@ -33,6 +33,10 @@ const PluginsMarket: React.FC = () => {
     const getPlugins = async () => {
       setIsLoading(true)
       const plugins = await fetch.get<Plugin[]>('/admin/plugins/market/list')
+      if (!Array.isArray(plugins)) {
+        setIsLoading(false)
+        return
+      }
       setPlugins(() => plugins)
       setTotalPages(Math.ceil(plugins.length / 10))
       setIsLoading(false)
@@ -56,41 +60,47 @@ const PluginsMarket: React.FC = () => {
       installings.add(plugin.name)
     })
 
-    const {
-      code,
-      message,
-      data = { reason: [] },
-    } = await fetch.post<fetch.ResponseBody<{ reason: string[] }>>(
-      '/admin/plugins/market/download',
-      {
-        name: plugin.name,
-      },
-    )
-    if (code === 0) {
-      toast.success(message)
-      setPlugins((plugins) => {
-        plugins[index]!.can_update = false
-        plugins[index]!.installed = plugins[index]!.version
-      })
-    } else {
-      showModal({
-        mode: 'alert',
-        children: (
-          <div>
-            <p>{message}</p>
-            <ul>
-              {data.reason.map((t, i) => (
-                <li key={i}>{t}</li>
-              ))}
-            </ul>
-          </div>
-        ),
+    try {
+      const {
+        handled,
+        code,
+        message,
+        data = { reason: [] },
+      } = await fetch.post<fetch.ResponseBody<{ reason: string[] }>>(
+        '/admin/plugins/market/download',
+        {
+          name: plugin.name,
+        },
+      )
+      if (handled) return
+      if (code === 0) {
+        toast.success(message)
+        setPlugins((plugins) => {
+          plugins[index]!.can_update = false
+          plugins[index]!.installed = plugins[index]!.version
+        })
+      } else {
+        showModal({
+          mode: 'alert',
+          children: (
+            <div>
+              <p>{message}</p>
+              <ul>
+                {(Array.isArray(data?.reason) ? data.reason : []).map(
+                  (t, i) => (
+                    <li key={i}>{t}</li>
+                  ),
+                )}
+              </ul>
+            </div>
+          ),
+        })
+      }
+    } finally {
+      setInstallings((installings) => {
+        installings.delete(plugin.name)
       })
     }
-
-    setInstallings((installings) => {
-      installings.delete(plugin.name)
-    })
   }
 
   const handleUpdate = async (plugin: Plugin, index: number) => {

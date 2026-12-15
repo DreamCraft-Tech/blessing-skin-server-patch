@@ -24,9 +24,16 @@ class UpdateController extends Controller
         $info = $this->getUpdateInfo();
         $canUpdate = $this->canUpdate(Arr::get($info, 'info'));
 
+        $notes = Arr::get($info, 'info.changelog');
+        $notes = is_array($notes) && array_is_list($notes) ? array_slice($notes, 0, 40) : [];
+
         return view('admin.update', [
             'info' => [
                 'latest' => Arr::get($info, 'info.latest'),
+                'changelog' => collect($notes)
+                    ->filter(fn ($note) => is_string($note) && trim($note) !== '')
+                    ->map(fn ($note) => \Illuminate\Support\Str::limit(trim($note), 500))
+                    ->values()->all(),
                 'current' => config('app.version'),
             ],
             'error' => Arr::get($info, 'error', $canUpdate['reason']),

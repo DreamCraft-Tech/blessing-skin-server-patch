@@ -32,6 +32,7 @@ class ReleaseTest(unittest.TestCase):
   self.assets()
   with patch.object(release,'gh',side_effect=self.fake):release.publish(self.root,'server')
   body=(self.root.parent/'release-notes.md').read_text()
+  self.assertEqual(json.loads((self.root/'update.json').read_text())['changelog'],['Current release changes.'])
   self.assertIn('Current release changes.',body);self.assertNotIn('Older changes.',body);self.assertNotIn('完整 PHP 8.5 运行包',body)
  def test_missing_or_prefix_version_changelog_is_not_substituted(self):
   self.changelog.write_text('# 6.1.0.2 · 2026-11-20\n\n- New changes.\n\n# 6.1.0\n\n- Prior changes.\n')

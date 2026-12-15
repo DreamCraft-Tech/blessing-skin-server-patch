@@ -1,6 +1,5 @@
 import * as net from '@/scripts/net'
 import { on } from '@/scripts/event'
-import { t } from '@/scripts/i18n'
 import { showModal } from '@/scripts/notify'
 
 jest.mock('@/scripts/notify')
@@ -116,15 +115,17 @@ test('low level fetch', async () => {
   const json = jest.fn().mockResolvedValue({})
   window.fetch = jest
     .fn()
-    .mockRejectedValueOnce(new Error('network'))
+    .mockRejectedValueOnce(new TypeError('Load failed'))
     .mockResolvedValueOnce({
       ok: false,
       headers: new Map(),
+      status: 404,
       text: () => Promise.resolve('404'),
       clone: () => ({}),
     })
     .mockResolvedValueOnce({
       ok: false,
+      status: 500,
       json: () => Promise.resolve({ message: 'error' }),
       headers: new Map([['Content-Type', 'application/json']]),
       clone: () => ({}),
@@ -147,36 +148,24 @@ test('low level fetch', async () => {
   const stub = jest.fn()
   on('fetchError', stub)
 
-  await net.walkFetch(request as Request)
-  expect(showModal).toBeCalledWith({
-    mode: 'alert',
-    title: t('general.fatalError'),
-    dangerousHTML: 'network',
-    type: 'danger',
-    okButtonType: 'outline-light',
-  })
+  const failure = await net.walkFetch(request as Request)
+  expect(failure).toMatchObject({ code: -1, handled: true })
+  expect(showModal).toBeCalledWith(
+    expect.objectContaining({
+      title: 'No response or connection interrupted',
+      text: expect.stringContaining('Browser → Send request'),
+    }),
+  )
   expect(stub).toBeCalledWith(expect.any(Error))
-
   await net.walkFetch(request as Request)
-  expect(showModal).toBeCalledWith({
-    mode: 'alert',
-    title: t('general.fatalError'),
-    dangerousHTML: '404',
-    type: 'danger',
-    okButtonType: 'outline-light',
-  })
-  expect(stub.mock.calls[1][0]).toHaveProperty('message', '404')
+  expect(showModal).toBeCalledWith(
+    expect.objectContaining({ title: 'Resource not found · HTTP 404' }),
+  )
   expect(stub.mock.calls[1][0]).toHaveProperty('response')
-
   await net.walkFetch(request as Request)
-  expect(showModal).toBeCalledWith({
-    mode: 'alert',
-    title: t('general.fatalError'),
-    dangerousHTML: 'error',
-    type: 'danger',
-    okButtonType: 'outline-light',
-  })
-  expect(stub.mock.calls[2][0]).toHaveProperty('message', 'error')
+  expect(showModal).toBeCalledWith(
+    expect.objectContaining({ title: 'Server error · HTTP 500' }),
+  )
   expect(stub.mock.calls[2][0]).toHaveProperty('response')
 
   await net.walkFetch(request as Request)
@@ -239,26 +228,54 @@ test('process backend errors', async () => {
   expect(result.code).toBe(1)
   expect(result.message).toBe('required')
 
-  await net.walkFetch({ headers: new Headers() } as Request)
-  expect(showModal).toBeCalledWith({
-    mode: 'alert',
-    text: t('general.csrf'),
-  })
+  for (const title of [
+    'Session expired · HTTP 419',
+    'Access denied · HTTP 403',
+    'Server error · HTTP 500',
+  ]) {
+    await net.walkFetch({ headers: new Headers() } as Request)
+    expect(showModal).toBeCalledWith(expect.objectContaining({ title }))
+  }
+  const rendered = JSON.stringify((showModal as jest.Mock).mock.calls)
+  expect(rendered).not.toMatch(/dangerousHTML|fake exception|k\.php|forbidden/)
+})
 
-  await net.walkFetch({ headers: new Headers() } as Request)
-  expect(showModal).toBeCalledWith({
-    mode: 'alert',
-    text: 'forbidden',
-    type: 'warning',
+test('market failures expose only approved labels and the log reference', async () => {
+  window.fetch = jest.fn().mockResolvedValue({
+    status: 500,
+    ok: false,
+    clone: () => ({}),
+    headers: new Map([['Content-Type', 'application/json; charset=UTF-8']]),
+    json: async () => ({
+      exception: true,
+      error_type: 'archive',
+      error_id: 'abcdef0123456789',
+      message: '<script>secret</script>',
+      trace: ['package', 'extract', 'private.php', { file: 'secret' }],
+    }),
   })
+  const result = await net.post('/admin/plugins/market/download?token=secret')
+  expect(result.handled).toBe(true)
+  const modal = (showModal as jest.Mock).mock.calls.slice(-1)[0][0]
+  expect(modal.title).toContain('Archive extraction failed')
+  expect(modal.text).toContain('Process package → Extract package')
+  expect(modal.text).toContain('abcdef0123456789')
+  expect(JSON.stringify(modal)).not.toMatch(
+    /secret|private|script|dangerousHTML/,
+  )
+})
 
-  await net.walkFetch({ headers: new Headers() } as Request)
-  expect(showModal).toBeCalledWith({
-    mode: 'alert',
-    title: t('general.fatalError'),
-    dangerousHTML:
-      'fake exception<br><details>[1] k.php#L2<br>[2] v.php#L3</details>',
-    type: 'danger',
-    okButtonType: 'outline-light',
+test('market refuses an HTML login page returned with status 200', async () => {
+  window.fetch = jest.fn().mockResolvedValue({
+    status: 200,
+    ok: true,
+    headers: new Map(),
+    text: async () => '<body>secret</body>',
   })
+  expect(await net.get('/admin/plugins/market/list')).toMatchObject({
+    handled: true,
+  })
+  expect(showModal).toBeCalledWith(
+    expect.objectContaining({ title: 'Invalid response format · HTTP 200' }),
+  )
 })

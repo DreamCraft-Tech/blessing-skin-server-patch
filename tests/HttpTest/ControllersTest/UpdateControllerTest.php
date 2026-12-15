@@ -39,6 +39,21 @@ class UpdateControllerTest extends TestCase
         $this->get('/admin/update')->assertSee(config('app.version'))->assertSee('8.9.3');
     }
 
+    public function testTargetChangelogIsSeparateCollapsedAndEscaped()
+    {
+        Http::fakeSequence()
+            ->push($this->fakeUpdateInfo('8.9.3', ['changelog' => ['New feature', '<b>unsafe</b>', ['ignored']]]))
+            ->push($this->fakeUpdateInfo('8.9.3'))
+            ->push($this->fakeUpdateInfo(config('app.version')));
+
+        $this->get('/admin/update')->assertOk()
+            ->assertSeeInOrder(['此版本更新日志 · v8.9.3', 'New feature', '当前版本更新日志'])
+            ->assertSee('<b>unsafe</b>')->assertDontSee('<b>unsafe</b>', false)
+            ->assertDontSee('<details open', false);
+        $this->get('/admin/update')->assertSee('更新源未提供此版本的日志');
+        $this->get('/admin/update')->assertDontSee('此版本更新日志')->assertSee('当前版本更新日志');
+    }
+
     public function testDownload()
     {
         Http::fake([

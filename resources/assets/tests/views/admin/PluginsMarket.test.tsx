@@ -124,6 +124,19 @@ describe('install plugin', () => {
     expect(queryByRole('status')).toHaveClass('alert-success')
   })
 
+  it('does not repeat a handled failure and unlocks the button', async () => {
+    fetch.post.mockResolvedValue({
+      code: -1,
+      handled: true,
+      message: 'already reported',
+    })
+    const { findByText, queryByText } = render(<PluginsMarket />)
+    const button = await findByText(t('admin.installPlugin'))
+    fireEvent.click(button)
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(queryByText('already reported')).not.toBeInTheDocument()
+  })
+
   it('failed', async () => {
     fetch.post.mockResolvedValue({ code: 1, message: 'failed' })
 

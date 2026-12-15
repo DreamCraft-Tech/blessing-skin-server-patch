@@ -38,6 +38,14 @@ def write_feeds(directory,data,kind,repo,tag,base_url=None):
     if kind=='server':
         row=data['packages'][0]
         feeds={'update.json':{'spec':2,'php':'8.5.0','latest':data['version'],'url':base+row['filename'],'sha256':row['sha256'],'package':'full'}}
+        try:
+            notes=server_release_notes(data['version'])
+        except ValueError:
+            # Historical artifacts may predate the patch changelog.
+            notes=''
+        if notes:
+            feeds['update.json']['changelog']=[line.strip().removeprefix('- ') for line in notes.splitlines() if line.strip()]
+
     else:
         feeds={}
         for locale in ['en','zh_CN']:

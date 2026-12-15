@@ -35,6 +35,16 @@
                 </div>
               </div>
             </div>
+            <details class="mt-3 border-top pt-3">
+              <summary class="text-primary font-weight-bold">此版本更新日志 · v{{ info.latest }}</summary>
+              {% if info.changelog %}
+                <ul class="pl-4 mt-3 mb-0 text-break">
+                  {% for note in info.changelog %}<li class="mb-2">{{ note }}</li>{% endfor %}
+                </ul>
+              {% else %}
+                <p class="text-muted mt-2 mb-0">更新源未提供此版本的日志，可通过下方的 GitHub 按钮查看发布说明。</p>
+              {% endif %}
+            </details>
           {% else %}
             {% if error %}
               <div class="callout callout-danger">

@@ -122,7 +122,10 @@ class MarketControllerTest extends TestCase
             ->push($registry)
             ->push($registry);
 
-        $this->getJson('/admin/plugins/market/list')->assertStatus(500);
+        $this->getJson('/admin/plugins/market/list')->assertStatus(500)
+            ->assertJsonPath('trace', ['registry'])
+            ->assertJsonPath('error_id', fn ($id) => is_string($id) && strlen($id) === 16)
+            ->assertDontSee('MarketController');
 
         $this->mock(PluginManager::class, function ($mock) {
             $mock->shouldReceive('get')
