@@ -1,13 +1,13 @@
 {
-  "version": "6.1.0.4",
-  "commit": "cab5abd1a44e4b5792407647dad2620a3064bf96",
+  "version": "6.1.0.5",
+  "commit": "3f35e9113ebde1f8dcdc203f92ca87f29edac607",
   "php": "8.5",
   "packages": [
     {
       "name": "blessing-skin-server",
-      "version": "6.1.0.4",
-      "filename": "blessing-skin-server_6.1.0.4_php85.zip",
-      "sha256": "023f464946a2e063ed5e7c55b832141de990099bf77a090f09726f03136d03f3"
+      "version": "6.1.0.5",
+      "filename": "blessing-skin-server_6.1.0.5_php85.zip",
+      "sha256": "262961b703f4bcc84bb194af457e6ca9f9f218b577a7af699fce381ebac5f046"
     }
   ]
 }
