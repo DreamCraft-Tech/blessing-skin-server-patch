@@ -1,6 +1,7 @@
 # 6.1.0.4 · 2026-12-16
 
 - 统一登录页、密码登录、注册和找回密码的客户端 IP 解析逻辑，保留现有 client_ip 插件过滤器。
+- 更新 Laravel 12.77.0、Guzzle、CommonMark、Carbon 和 phpseclib，并将前端构建依赖 css-what 统一到 8.1.0。
 
 # 6.1.0.3 · 2026-12-07
 

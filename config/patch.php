@@ -3,6 +3,7 @@
 return ['releases' => [
     ['version' => '6.1.0.4', 'date' => '2026-12-16', 'notes' => [
         '统一登录页、密码登录、注册和找回密码的客户端 IP 解析逻辑，保留现有 client_ip 插件过滤器。',
+        '更新 Laravel 12.77.0、Guzzle、CommonMark、Carbon 和 phpseclib，并将前端构建依赖 css-what 统一到 8.1.0。',
     ]],
     ['version' => '6.1.0.3', 'date' => '2026-12-07', 'notes' => [
         '更新 cross-spawn 与 Terser 构建依赖，完成锁文件安全核对与构建回归验证。',
