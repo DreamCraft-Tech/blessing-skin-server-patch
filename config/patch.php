@@ -1,6 +1,9 @@
 <?php
 
 return ['releases' => [
+    ['version' => '6.1.0.4', 'date' => '2026-12-16', 'notes' => [
+        '统一登录页、密码登录、注册和找回密码的客户端 IP 解析逻辑，保留现有 client_ip 插件过滤器。',
+    ]],
     ['version' => '6.1.0.3', 'date' => '2026-12-07', 'notes' => [
         '更新 cross-spawn 与 Terser 构建依赖，完成锁文件安全核对与构建回归验证。',
         '更新 Laravel 12.75.0、Symfony 与 Twig 3.31.1，修复新增的请求处理、URL 生成、邮件 TLS 和模板转义相关依赖公告。',

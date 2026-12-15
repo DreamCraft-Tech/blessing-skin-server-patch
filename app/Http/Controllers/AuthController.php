@@ -22,11 +22,14 @@ use Vectorface\Whip\Whip;
 
 class AuthController extends Controller
 {
+    private function clientIp(Filter $filter)
+    {
+        return $filter->apply('client_ip', (new Whip())->getValidIpAddress());
+    }
+
     public function login(Filter $filter)
     {
-        $whip = new Whip();
-        $ip = $whip->getValidIpAddress();
-        $ip = $filter->apply('client_ip', $ip);
+        $ip = $this->clientIp($filter);
 
         $rows = [
             'auth.rows.login.notice',
@@ -78,9 +81,7 @@ class AuthController extends Controller
         }
 
         // Require CAPTCHA if user fails to login more than 3 times
-        $whip = new Whip();
-        $ip = $whip->getValidIpAddress();
-        $ip = $filter->apply('client_ip', $ip);
+        $ip = $this->clientIp($filter);
         $loginFailsCacheKey = sha1('login_fails_'.$ip);
         $loginFails = (int) Cache::get($loginFailsCacheKey, 0);
 
@@ -184,9 +185,7 @@ class AuthController extends Controller
 
         // If amount of registered accounts of IP is more than allowed amount,
         // reject this registration.
-        $whip = new Whip();
-        $ip = $whip->getValidIpAddress();
-        $ip = $filter->apply('client_ip', $ip);
+        $ip = $this->clientIp($filter);
         if (User::where('ip', $ip)->count() >= option('regs_per_ip')) {
             return json(trans('auth.register.max', ['regs' => option('regs_per_ip')]), 1);
         }
@@ -263,9 +262,7 @@ class AuthController extends Controller
         $dispatcher->dispatch('auth.forgot.attempt', [$email]);
 
         $rateLimit = 180;
-        $whip = new Whip();
-        $ip = $whip->getValidIpAddress();
-        $ip = $filter->apply('client_ip', $ip);
+        $ip = $this->clientIp($filter);
         $lastMailCacheKey = sha1('last_mail_'.$ip);
         $remain = $rateLimit + Cache::get($lastMailCacheKey, 0) - time();
         if ($remain > 0) {
